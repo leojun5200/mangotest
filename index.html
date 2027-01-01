@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>투자지표 점수표</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 분기 점검용 업무 도구, 정확하고 차분하게
+   IDEA: 엔지니어링 데이터시트, 한 장의 채점표
+   PICTURE: 최신 기준일 채점표와 큰 합계 점수
+   COLOUR and TYPE: 코발트 스트립, 흰 바탕, 검정 / Space Grotesk 숫자 + IBM Plex Sans KR
+   LAYOUT: 좁은 제목 스트립, 채점표, 입력 패널, 기록 표 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1c,#e8ecff);--mut:light-dark(#5a6280,#9aa3c4);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#d5dbf0,#262e4d);--co:#1240e0;--up:light-dark(#0a7a3d,#4fd18b);--dn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num,.big{font-family:"Space Grotesk","IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.strip{background:var(--co);color:#fff;padding:18px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+.strip h1{margin:0;font-size:clamp(24px,3.4vw,36px);line-height:1.1;font-weight:700}
+.strip p{margin:0;opacity:.85;font-size:14px}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h2{font-size:22px;margin:0 0 14px;line-height:1.2}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px;align-items:stretch}
+.total{background:var(--zone);border:1px solid var(--line);padding:20px;display:flex;flex-direction:column;justify-content:center}
+.total .big{font-size:clamp(52px,7vw,76px);line-height:1;font-weight:600;color:var(--co)}
+:root[data-theme=dark] .total .big{color:#8fa6ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .total .big{color:#8fa6ff}}
+.total small{color:var(--mut);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:right;vertical-align:middle}
+th{background:var(--zone);font-weight:600;text-align:center}
+td.l,th.l{text-align:left}
+td.note{font-size:13px;color:var(--mut);text-align:left;min-width:120px}
+.sheet td.v{font-weight:500}.pos{color:var(--up)}.neg{color:var(--dn)}
+.sheet tr.sc td{font-weight:600}
+.hint{color:var(--mut);font-size:13px;margin:8px 0 0}
+form{display:grid;gap:18px}
+fieldset{border:1px solid var(--line);padding:14px 16px 16px;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+legend{font-weight:600;padding:0 6px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+input{font:16px "Space Grotesk","IBM Plex Sans KR",sans-serif;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid #6f8cff;outline-offset:1px}
+.wide{grid-column:1/-1}
+button{font:600 15px "IBM Plex Sans KR",sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--co);background:var(--co);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.sm{min-height:36px;padding:0 10px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.status{font-size:13px;color:var(--mut)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;font-size:14px}
+.rules div{background:var(--zone);padding:12px 14px}
+.rules b{display:block;margin-bottom:4px}
+a{color:inherit}
+@media(max-width:720px){.top{grid-template-columns:minmax(0,1fr)}.total{order:-1}}
+</style>
+</head>
+<body>
+<header class="strip"><h1>투자지표 점수표</h1><p id="sub"></p></header>
+<section class="band">
+  <div class="top">
+    <div>
+      <h2 id="sheetTitle">최신 기준일</h2>
+      <div class="scroll"><table class="sheet" id="sheet"></table></div>
+      <p class="hint">숫자는 소수점 둘째 자리까지 표시하고 셋째 자리부터 버립니다. 점수는 버리기 전 값으로 계산합니다.</p>
+    </div>
+    <div class="total"><small>합계 점수</small><div class="big" id="tot">–</div><small>100점 만점</small></div>
+  </div>
+</section>
+<section class="band">
+  <h2>기준일별 기록</h2>
+  <div class="scroll"><table id="hist"></table></div>
+  <p class="hint">기준일 값은 data.js에 추가합니다.</p>
+</section>
+<script src="data.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF={ks:'KRX 정보데이터시스템 (코스피 지수 종가)',fs:'KRX 정보데이터시스템 (투자자별 거래실적)',krs:'금융투자협회 채권정보센터 (국고채 10년)',uss:'FRED DGS10'};
+const NUMS=['k1','k3','k6','f1','f6','f12','kr','us'];
+const TXT=['date','kd','ks','fd','fs','krd','krs','usd','uss'];
+let recs=(window.RECORDS||[]).slice();
+
+const tr2=x=>{if(x==null||x===''||isNaN(x))return null;const t=Math.trunc(Number((x*100).toFixed(8)))/100;return Object.is(t,-0)?0:t};
+const fmti=x=>{if(x==null||x===''||isNaN(x))return '–';const t=Math.trunc(x);return (Object.is(t,-0)?0:t).toLocaleString('ko-KR')};
+const fv=(c,v)=>v==null?'–':c[5]==='%'?fmt(v)+'%':fmti(v)+' '+c[5];
+const fmt=(x,d=2)=>{const t=tr2(x);return t==null?'–':t.toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:2})};
+const pos10=v=>v==null?null:(v>0?10:0);
+const rate=(r,lo,hi)=>r==null?null:r<lo?1:r<hi?0.9-0.8*(r-lo)/(hi-lo):0;
+function scores(r){
+  const s={k1:pos10(r.k1),k3:pos10(r.k3),k6:pos10(r.k6),f1:pos10(r.f1),f6:pos10(r.f6),f12:pos10(r.f12)};
+  const a=rate(r.kr,3.5,7),b=rate(r.us,4,5);s.kr=a==null?null:a*20;s.us=b==null?null:b*20;
+  s.tot=NUMS.reduce((t,k)=>t+(s[k]||0),0);return s;
+}
+const cols=[['k1','코스피 1개월',10,'kd','ks','%'],['k3','코스피 3개월',10,'kd','ks','%'],['k6','코스피 6개월',10,'kd','ks','%'],
+ ['f1','외국인 1개월',10,'fd','fs','십억'],['f6','외국인 6개월',10,'fd','fs','십억'],['f12','외국인 12개월',10,'fd','fs','십억'],
+ ['kr','국고채10년물 금리',20,'krd','krs','%'],['us','미국10년물 국채 금리',20,'usd','uss','%']];
+const cls=v=>v==null?'':v>0?'pos':v<0?'neg':'';
+
+function renderSheet(){
+  const r=recs[0];
+  $('sub').textContent=recs.length?`기록 ${recs.length}건 · 최신 기준일 ${recs[0].date}`:'아직 저장된 기준일이 없습니다';
+  if(!r){$('sheet').innerHTML='<tr><td class="l">아래에서 첫 기준일 값을 입력하세요.</td></tr>';$('tot').textContent='–';$('sheetTitle').textContent='최신 기준일';return}
+  const s=scores(r);
+  $('sheetTitle').textContent=`기준일 ${r.date}`;
+  const head=`<thead><tr><th rowspan="2">구분</th><th colspan="3">코스피 수익률</th><th colspan="3">외국인 순매수</th><th rowspan="2">국고채10년물 금리</th><th rowspan="2">미국10년물 국채 금리</th><th rowspan="2">합계</th></tr><tr><th>1개월</th><th>3개월</th><th>6개월</th><th>1개월</th><th>6개월</th><th>1년</th></tr></thead>`;
+  const row=(name,f,c='')=>`<tr class="${c}"><th class="l">${name}</th>${cols.map(f).join('')}`;
+  $('sheet').innerHTML=head+'<tbody>'+
+    row('배점',c=>`<td class="num">${c[2]}</td>`)+'<td class="num">100</td></tr>'+
+    row('값',c=>`<td class="num v ${cls(r[c[0]])}">${fv(c,r[c[0]])}</td>`)+'<td></td></tr>'+
+    row('비고',c=>`<td class="note">${esc(r[c[4]]||'')}${r[c[3]]?', '+esc(r[c[3]]):''}</td>`)+'<td></td></tr>'+
+    row('점수',c=>`<td class="num">${fmt(s[c[0]])}</td>`,'sc')+`<td class="num"><b>${fmt(s.tot)}</b></td></tr></tbody>`;
+  $('tot').textContent=fmt(s.tot);
+}
+function renderHist(){
+  if(!recs.length){$('hist').innerHTML='<tr><td class="l">기록이 없습니다.</td></tr>';return}
+  const sub=t=>`<th>${t}<br><small>값 / 점수</small></th>`;
+  $('hist').innerHTML=`<thead><tr><th rowspan="2">기준일</th><th colspan="3">코스피 수익률</th><th colspan="3">외국인 순매수</th><th rowspan="2">국고채10년물 금리<br><small>값 / 점수</small></th><th rowspan="2">미국10년물 국채 금리<br><small>값 / 점수</small></th><th rowspan="2">합계</th></tr><tr>${['1개월','3개월','6개월','1개월','6개월','12개월'].map(sub).join('')}</tr></thead><tbody>`+
+   recs.map(r=>{const s=scores(r);return `<tr><td class="l num">${esc(r.date)}</td>${cols.map(c=>`<td class="num"><span class="${cls(r[c[0]])}">${fv(c,r[c[0]])}</span><br><small>${fmt(s[c[0]])}</small></td>`).join('')}<td class="num"><b>${fmt(s.tot)}</b></td></tr>`}).join('')+'</tbody>';
+}
+function render(){recs.sort((a,b)=>b.date.localeCompare(a.date));renderSheet();renderHist()}
+
+
+render();
+}
+</script>
+</body>
+</html>
